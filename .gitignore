@@ -24,7 +24,6 @@ build/
 target/
 dist/
 node_modules/
-public/
 build/
 release/
 electron-zips/
