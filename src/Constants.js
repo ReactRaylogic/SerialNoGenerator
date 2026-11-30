@@ -41,11 +41,25 @@ export default {
     ],
     Template1:{
       "labelSize": {"width": '45', "height": '15'},
-      "line":[["15","0","20","0","2","0","Times New Roman", "F/W: 1.00: 1.00: 10-26"], 
-            ["15","24","20","0","2","0","Times New Roman", `MAC: xx`],
-            ["15","48","20","0","2","0","Times New Roman", `SERIAL: yy`]
+      "line":[["15","0","20","0","2","0","Times New Roman", "F/W: firmware: hardware: mm-yyyy"], 
+            ["15","24","20","0","2","0","Times New Roman", `MAC: mac`],
+            ["15","48","20","0","2","0","Times New Roman", `SERIAL: serial`],
+            ["195", "5", "30", "0", "2", "0", "Times New Roman", "model"]
       ],
-      "barcode":[["15","70","128","30","0","0","2","1", "yy"]],
-      "qr": [["255","0","H","2","A","0","M2","S7",`Model:Test FW:1.00 MFG:25-11-2026 SN:yy MAC:xx`]]
+      "barcode":[["15","70","128","30","0","0","2","1", "serial"]],
+      "qr": [["255","0","H","2","A","0","M2","S7",`Model:model FW:firmware MFG:dd-mm-yyyy SN:serial MAC:mac`]]
+    },
+    Template2:{
+        "labelSize":{"width":"50","height":"25"},
+        "line":[
+        ["10","0"  ,"40","0","2","1","Times New Roman","model"],
+        ["180","10" ,"20","0","2","0","Arial","HW-Ver:hardware | FW-Ver: firmware"],
+        ["10","40" ,"25","0","0","0","Tahoma","SN:serial"],
+        ["10","60" ,"25","0","0","0","Tahoma","MAC: mac"],
+        ["10","80","25","0","0","0","Tahoma","MADE IN INDIA"],
+        ["10","105","22","0","0","0","Arial","Mfg:Raylogic Control Systems Pvt Ltd,"],
+        ["10","125","22","0","0","0","Arial","Unit 6,3rd Flr,Hi-Life, Sir P.M.Road,"],
+        ["10","145","22","0","0","0","Arial","Santacruz(West),Mumbai 400054."]
+        ]
     }
 }

@@ -18,7 +18,7 @@ const initialForm = {
 const sampleItems = [];
 const WS_URL = 'ws://localhost:8080'; 
 
-const fileVersion = '1.0.6';
+const fileVersion = '1.0.7';
 
 Amplify.configure({
   Auth: {
@@ -74,16 +74,16 @@ function HomePage({ userEmail, onLogout }) {
   const [editingId, setEditingId] = useState(null);
   const [selectedDevice, setSelectedDevice] = useState('');
   const [raylogicId, setRaylogicId] = useState('');
-  let [locationId, setLocationId] = useState('');
-  let [lineId, setLineId] = useState('');
-  let [batchId, setBatchId] = useState('');
+  let [locationId, setLocationId] = useState('01');
+  let [lineId, setLineId] = useState('01');
+  let [batchId, setBatchId] = useState('01');
   const [macId, setMacId] = useState('');
   const [hasMacId, setHasMacId] = useState(false);
   const [printerIp, setPrinterIp] = useState('');
-  const [printerPort, setPrinterPort] = useState('');
+  const [printerPort, setPrinterPort] = useState('8001');
   const [serialNumber, setSerialNumber] = useState('');
-  const [firmware1, setFirmware1] = useState('');
-  const [hardwareVersion, setHardwareVersion] = useState('');
+  const [firmware1, setFirmware1] = useState('1.00');
+  const [hardwareVersion, setHardwareVersion] = useState('1.00');
 
   useEffect(() => {
     getDeviceListFromS3().then(data => {
@@ -174,8 +174,52 @@ function HomePage({ userEmail, onLogout }) {
       });
   }
 
+  const replaceValueInJson = (json, label, data) => {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`\\b${escaped}\\b`, 'g');
+
+  return JSON.parse(
+    JSON.stringify(json, (key, value) =>
+      typeof value === 'string' ? value.replace(pattern, () => String(data)) : value
+    )
+  );
+};
+
+  function getPrintJson(){
+    const templateNo = deviceList.find(f => f.id == selectedDevice)?.template
+      const date = String(new Date().getDate()).padStart(2, '0');
+      const month = String(new Date().getMonth() + 1).padStart(2, '0'); // months are 0-based
+      const year = String(new Date().getFullYear());
+    let printJson = Constants[`Template${templateNo}`]
+    printJson = replaceValueInJson(printJson, 'firmware', firmware1)
+    printJson = replaceValueInJson(printJson, 'hardware', hardwareVersion)
+    printJson = replaceValueInJson(printJson, 'mac', macId)
+    printJson = replaceValueInJson(printJson, 'serial', serialNumber)
+    printJson = replaceValueInJson(printJson, 'model', selectedDevice)
+    printJson = replaceValueInJson(printJson, 'mm-yyyy', `${month}-${year}`)
+    printJson = replaceValueInJson(printJson, 'dd-mm-yyyy', `${date}-${month}-${year}`)
+    return printJson
+  }
+
+  const isValidFirmwareVersion = (value) =>
+  typeof value === 'string' && /^\d+\.\d{2}$/.test(value);
+
+  const isValidMac = (value) =>
+  typeof value === 'string' &&
+  /^[0-9A-F]{2}([:-])(?:[0-9A-F]{2}\1){4}[0-9A-F]{2}$/i.test(value);
+
   const sendPrintCommand = (serialNumber, printerIp, printerPort, hasMacId, macId) => {
     const date = `${new Date().getMonth() + 1}-${new Date().getFullYear()}`;
+
+    if(!printerIp || !printerPort){
+      alert("Please enter valid Ip or port")
+      return
+    }
+
+    if(!!macId && !isValidMac(macId)){
+      alert("Please enter valid Mac Id.")
+      return
+    }
 
     if(!firmware1){
       alert('Please enter Firmware version.');
@@ -186,30 +230,35 @@ function HomePage({ userEmail, onLogout }) {
       return
     }
 
-    // const param = `sno=${serialNumber}&macId=${macId}&modelNo=${Constants.DeviceList.find(device => device.id === selectedDevice)?.modelNo || ''}&modelName=${selectedDevice}&firm1=${firmware1}&hwVer=${hardwareVersion}&date=${date}`
-    
-    // console.log('Sending print command with params:', param);
-    // const printerCmd = '*PX=' + param;
-    // const printUrl = `http://${printerIp}:${printerPort}/` + printerCmd;
+    if(!isValidFirmwareVersion(firmware1)){
+      alert("Please enter valid firmware version.")
+      return
+    }
+
+    if(!isValidFirmwareVersion(hardwareVersion)){
+      alert("Please enter valid hardware version.")
+      return
+    }
+
     const printUrl = `http://${printerIp}:${printerPort}/*PY`;
-    console.log('Sending print command to:', printUrl);
    //linedata :int x, int y, int fontheight,int rotation, int fontstyle, int fontunderline,string szFaceName, string content
    //barcode_data: x , y , type, hight , readable, rotation, narrow, width  
-    const printJson = {
-      "labelSize": {"width": '45', "height": '15'},
-      "line":[
-            ["15","0","20","0","2","0","Times New Roman", `F/W: ${firmware1}: ${hardwareVersion}: ${date}`], 
-            ["15","24","20","0","2","0","Times New Roman", `MAC: ${macId}`],
-            ["15","48","20","0","2","0","Times New Roman", `SERIAL: ${serialNumber}`]
-          ],
-      "barcode":[["15","70","128","30","0","0","2","1",`${serialNumber}`]],
-      // "qr": [["255","0","H","2","A","0","M2","S7",`Model:Test FW:1.00 MFG:25-11-2026 SN:${serialNumber} MAC:${macId}`]]
-    }
+    const printJson = getPrintJson()
+    // {
+    //   "labelSize": {"width": '45', "height": '15'},
+    //   "line":[
+    //         ["15","0","20","0","2","0","Times New Roman", `F/W: ${firmware1}: ${hardwareVersion}: ${date}`], 
+    //         ["15","24","20","0","2","0","Times New Roman", `MAC: ${macId}`],
+    //         ["15","48","20","0","2","0","Times New Roman", `SERIAL: ${serialNumber}`]
+    //       ],
+    //   "barcode":[["15","70","128","30","0","0","2","1",`${serialNumber}`]],
+    //   // "qr": [["255","0","H","2","A","0","M2","S7",`Model:Test FW:1.00 MFG:25-11-2026 SN:${serialNumber} MAC:${macId}`]]
+    // }
 
-    if(!macId){
-      printJson.line.splice(1, 1);
+    // if(!macId){
+    //   printJson.line.splice(1, 1);
 
-    }
+    // }
     
     fetch(printUrl, {
       method: 'POST',
@@ -417,7 +466,7 @@ function App() {
     signIn(formData.email, formData.password)
       .then((userDetails) => {
         setIsLoggedIn(true);
-        console.log('Sign-in successful:', userDetails);
+        // console.log('Sign-in successful:', userDetails);
       })
       .catch((err) => {
         console.error('Sign-in error:', err);
