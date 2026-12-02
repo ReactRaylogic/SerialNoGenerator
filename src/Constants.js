@@ -44,10 +44,10 @@ export default {
       "line":[["15","0","20","0","2","0","Times New Roman", "F/W: firmware: hardware: mm-yyyy"], 
             ["15","24","20","0","2","0","Times New Roman", `MAC: mac`],
             ["15","48","20","0","2","0","Times New Roman", `SERIAL: serial`],
-            ["195", "5", "30", "0", "2", "0", "Times New Roman", "model"]
+            ["210", "-5", "27", "0", "2", "0", "Times New Roman", "model"]
       ],
       "barcode":[["15","70","128","30","0","0","2","1", "serial"]],
-      "qr": [["255","0","H","2","A","0","M2","S7",`Model:model FW:firmware MFG:dd-mm-yyyy SN:serial MAC:mac`]]
+    //   "qr": [["255","0","H","2","A","0","M2","S7",`Model:model FW:firmware MFG:dd-mm-yyyy SN:serial MAC:mac`]]
     },
     Template2:{
         "labelSize":{"width":"50","height":"25"},

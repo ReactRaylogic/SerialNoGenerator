@@ -1,9 +1,8 @@
-
-var AmazonCognitoIdentity = require("amazon-cognito-identity-js");
+import { ensureAWSCredentials } from './auth/cognito';
 var AWS = require("aws-sdk");
 
 async function getS3Object() {
-    const credentials = AWS.config.credentials;
+    const credentials = await ensureAWSCredentials();
     return Promise.resolve(new AWS.S3({
         credentials: credentials,
         signatureVersion: "v4",

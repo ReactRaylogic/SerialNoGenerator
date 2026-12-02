@@ -1,4 +1,5 @@
 import { fetchAuthSession } from 'aws-amplify/auth';
+import { ensureAWSCredentials } from './auth/cognito';
 
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
@@ -9,7 +10,7 @@ const tableName = "YourTableName"; // Replace with your actual table name
 const RaylogicFactoryTable = "Raylogic_Factory_Table_NonCloud"
 
 async function getDocumentClient() {
-    const credentials = AWS.config.credentials;
+    const credentials = await ensureAWSCredentials();
     console.log("Fetched AWS credentials:", credentials, AWS.config);
     if (!credentials || !credentials.accessKeyId || !credentials.secretAccessKey) {
         throw new Error('AWS credentials are not available. Please sign in before using DynamoDB.');

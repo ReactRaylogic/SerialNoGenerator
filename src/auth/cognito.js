@@ -20,6 +20,53 @@ const poolData = {
 
 const userPool = new CognitoUserPool(poolData);
 
+function setIdentityCredentials(idToken) {
+  AWS.config.region = cognitoRegion;
+  AWS.config.credentials = new AWS.CognitoIdentityCredentials({
+    IdentityPoolId: cognitoIdentityPoolId,
+    Logins: {
+      [cognitoProviderName]: idToken,
+    },
+  });
+
+  return new Promise((resolve, reject) => {
+    AWS.config.credentials.refresh((err) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      resolve(AWS.config.credentials);
+    });
+  });
+}
+
+export function ensureAWSCredentials() {
+  const existingCredentials = AWS.config.credentials;
+  if (existingCredentials && existingCredentials.accessKeyId && existingCredentials.secretAccessKey) {
+    if (typeof existingCredentials.needsRefresh !== 'function' || !existingCredentials.needsRefresh()) {
+      return Promise.resolve(existingCredentials);
+    }
+  }
+
+  const user = userPool.getCurrentUser();
+  if (!user) {
+    return Promise.reject(new Error('No signed-in Cognito user'));
+  }
+
+  return new Promise((resolve, reject) => {
+    user.getSession((err, session) => {
+      if (err || !session || !session.isValid()) {
+        reject(err || new Error('Cognito session expired'));
+        return;
+      }
+
+      setIdentityCredentials(session.getIdToken().getJwtToken())
+        .then(resolve)
+        .catch(reject);
+    });
+  });
+}
+
 export function signIn(email, password) {
   const user = new CognitoUser({ Username: email, Pool: userPool });
   const authDetails = new AuthenticationDetails({
@@ -35,23 +82,7 @@ export function signIn(email, password) {
           const accessToken = session.getAccessToken().getJwtToken();
           const refreshToken = session.getRefreshToken().getToken();
 
-          AWS.config.region = cognitoRegion;
-          AWS.config.credentials = new AWS.CognitoIdentityCredentials({
-            IdentityPoolId: cognitoIdentityPoolId,
-            Logins: {
-              [cognitoProviderName]: idToken,
-            },
-          });
-
-          await new Promise((resolveCredentials, rejectCredentials) => {
-            AWS.config.credentials.refresh((err) => {
-              if (err) {
-                rejectCredentials(err);
-                return;
-              }
-              resolveCredentials();
-            });
-          });
+          await setIdentityCredentials(idToken);
 
           resolve({
             idToken,

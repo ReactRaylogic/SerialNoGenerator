@@ -18,7 +18,7 @@ const initialForm = {
 const sampleItems = [];
 const WS_URL = 'ws://localhost:8080'; 
 
-const fileVersion = '1.0.7';
+const fileVersion = '1.0.9';
 
 Amplify.configure({
   Auth: {
@@ -68,22 +68,45 @@ const emptyItem = {
 
 
 function HomePage({ userEmail, onLogout }) {
+  const loadLineDetails = () => { // Load line details from localStorage or return default values
+  try {
+    const stored = localStorage.getItem('lineDetails');
+    if (stored) return JSON.parse(stored);
+  } catch (e) {}
+  return { locationId: '01', lineId: '01', batchId: '01' };
+};
+
+const loadPrinterDetails = () => { // Load printer details from localStorage or return default values
+  try {
+    const stored = localStorage.getItem('printerDetails');
+    if (stored) return JSON.parse(stored);
+  } catch (e) {}
+  return { printerIp: 'localhost', printerPort: '8001' };
+}
   const [items, setItems] = useState(sampleItems);
   const [deviceList, setDeviceList] = useState([])
   const [form, setForm] = useState(emptyItem);
   const [editingId, setEditingId] = useState(null);
   const [selectedDevice, setSelectedDevice] = useState('');
   const [raylogicId, setRaylogicId] = useState('');
-  let [locationId, setLocationId] = useState('01');
-  let [lineId, setLineId] = useState('01');
-  let [batchId, setBatchId] = useState('01');
+  let [locationId, setLocationId] = useState(() => loadLineDetails().locationId);
+  let [lineId, setLineId] = useState(() => loadLineDetails().lineId);
+  let [batchId, setBatchId] = useState(() => loadLineDetails().batchId);
   const [macId, setMacId] = useState('');
   const [hasMacId, setHasMacId] = useState(false);
-  const [printerIp, setPrinterIp] = useState('');
-  const [printerPort, setPrinterPort] = useState('8001');
+  const [printerIp, setPrinterIp] = useState(() => loadPrinterDetails().printerIp);
+  const [printerPort, setPrinterPort] = useState(() => loadPrinterDetails().printerPort);
   const [serialNumber, setSerialNumber] = useState('');
   const [firmware1, setFirmware1] = useState('1.00');
   const [hardwareVersion, setHardwareVersion] = useState('1.00');
+
+  useEffect(() => {
+    localStorage.setItem('lineDetails', JSON.stringify({locationId, lineId, batchId}));
+  }, [locationId, lineId, batchId]);
+
+  useEffect(() => {
+    localStorage.setItem('printerDetails', JSON.stringify({printerIp, printerPort}));
+  }, [printerIp, printerPort]);
 
   useEffect(() => {
     getDeviceListFromS3().then(data => {
@@ -93,7 +116,33 @@ function HomePage({ userEmail, onLogout }) {
     })
   }, [])
 
+  const checkPrinterConnection = () => {
+    return new Promise((resolve, reject) => {
+      if (!printerIp || !printerPort) {
+      alert('Please fill in all printer details.');
+      reject(false);
+    }
+
+    fetch(`http://${printerIp}:${printerPort}/`, { method: 'GET' })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Printer is not reachable');
+        }
+        resolve(true);
+      })
+      .catch((error) => {
+        console.log('Error checking printer connection:', error);
+        alert('Printer service is not reachable. Please check the IP and port.');
+        reject(false);
+      });
+      })
+  }
+
   const handleGetSerialNumber = async () => {
+    try{
+    if(!await checkPrinterConnection()) {
+      return;
+    }
 
     if (!locationId || !lineId || !batchId) {
       alert('Please fill in all fields.');
@@ -124,14 +173,15 @@ function HomePage({ userEmail, onLogout }) {
       alert('Please select a device.');
       return;
     }
-    let newCount = await incrementMasterCount(selectedDevice)
-    let serialNumber = `${9000}${locationId}${lineId}${batchId}`;
-    let modalPrefix = deviceList.find(device => device.id === selectedDevice)?.modelPrefix || ''; // Get the modelPrefix for the selected device
-    modalPrefix =  Number(modalPrefix) + newCount                                                           // Add the new count to the model prefix
-    serialNumber += modalPrefix;                                                                            // Append the modelPrefix to the serial number
-    setSerialNumber(serialNumber);                                                                          // Update the serial number state
-    await createEntry(`${selectedDevice}_Device`, serialNumber, Math.floor(Date.now() / 1000))           // Create a new entry in the DynamoDB table for the generated serial number
-
+    setSerialNumber('0'); // Clear the serial number before generating a new one
+    // let newCount = await incrementMasterCount(selectedDevice)
+    // let serialNumber = `${9000}${locationId}${lineId}${batchId}`;
+    // let modalPrefix = deviceList.find(device => device.id === selectedDevice)?.modelPrefix || ''; // Get the modelPrefix for the selected device
+    // modalPrefix =  Number(modalPrefix) + newCount                                                           // Add the new count to the model prefix
+    // serialNumber += modalPrefix;                                                                            // Append the modelPrefix to the serial number
+    // setSerialNumber(serialNumber);                                                                          // Update the serial number state
+    // await createEntry(`${selectedDevice}_Device`, serialNumber, Math.floor(Date.now() / 1000))           // Create a new entry in the DynamoDB table for the generated serial number
+    } catch(e){}
   };
 
   const sendDummyPrintCommand = () => {
@@ -170,7 +220,7 @@ function HomePage({ userEmail, onLogout }) {
         // return response.json();
       })
       .catch((error) => {
-        console.error('Error sending print command:', error);
+        console.log('Error sending print command:', error);
       });
   }
 
@@ -255,10 +305,10 @@ function HomePage({ userEmail, onLogout }) {
     //   // "qr": [["255","0","H","2","A","0","M2","S7",`Model:Test FW:1.00 MFG:25-11-2026 SN:${serialNumber} MAC:${macId}`]]
     // }
 
-    // if(!macId){
-    //   printJson.line.splice(1, 1);
-
-    // }
+    if(!macId){
+      // Remove the MAC line from the printJson if macId is not provided
+      printJson.line = printJson.line.filter(line => !line[7].includes('MAC:'));
+    }
     
     fetch(printUrl, {
       method: 'POST',
@@ -274,7 +324,7 @@ function HomePage({ userEmail, onLogout }) {
         // return response.json();
       })
       .catch((error) => {
-        console.error('Error sending print command:', error);
+        console.log('Error sending print command:', error);
       });
   }
 
@@ -300,10 +350,37 @@ function HomePage({ userEmail, onLogout }) {
 
           <section className="serial-panel">
             <div className="serial-header">
+              <h2>Printer Details</h2>
+            </div>
+
+            <div className="printer-fields">
+                  <label className="serial-input-group">
+                    <span>Printer IP</span>
+                    <input
+                      type="text"
+                      value={printerIp}
+                      onChange={(event) => setPrinterIp(event.target.value)}
+                      placeholder="192.168.1.101"
+                    />
+                  </label>
+
+                  <label className="serial-input-group">
+                    <span>Port Number</span>
+                    <input
+                      type="text"
+                      value={printerPort}
+                      onChange={(event) => setPrinterPort(event.target.value)}
+                      placeholder="8001"
+                    />
+                  </label>
+                </div>
+
+            <div className="serial-header">
               <h2>Serial Number</h2>
             </div>
 
             <div className="serial-controls">
+              <div className="serial-metadata-grid">
               <label className="serial-select-group">
                 <span>Select Device</span>
                 <select value={selectedDevice} onChange={(event) => setSelectedDevice(event.target.value)}>
@@ -314,7 +391,15 @@ function HomePage({ userEmail, onLogout }) {
                   ))}
                 </select>
               </label>
-
+              <label className="serial-input-group">
+                  <span>Size</span>
+                  <input
+                    type="text"
+                    value={Constants[`Template${deviceList.find(f => f.id == selectedDevice)?.template}`]?.labelSize?.width + ' x ' + Constants[`Template${deviceList.find(f => f.id == selectedDevice)?.template}`]?.labelSize?.height}
+                    disabled
+                  />
+                </label>
+          </div>
              
               <div className="serial-metadata-grid">
                 <label className="serial-input-group">
@@ -367,7 +452,7 @@ function HomePage({ userEmail, onLogout }) {
                 <span>Generated serial</span>
                 <strong>{serialNumber}</strong>
 
-                <div className="printer-fields">
+                {/*<div className="printer-fields">
                   <label className="serial-input-group">
                     <span>Printer IP</span>
                     <input
@@ -388,7 +473,7 @@ function HomePage({ userEmail, onLogout }) {
                     />
                   </label>
                 </div>
-                {/* <label className="checkbox-row mac-toggle">
+                 <label className="checkbox-row mac-toggle">
                 <input
                   type="checkbox"
                   checked={hasMacId}
@@ -447,8 +532,18 @@ function HomePage({ userEmail, onLogout }) {
 }
 
 function App() {
+  const getUserDetailsFromLocalStorage = () => {
+    const userDetails = localStorage.getItem('userDetails');
+    return userDetails ? JSON.parse(userDetails) : null;
+  };
+
   const [formData, setFormData] = useState(initialForm);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(!!getUserDetailsFromLocalStorage());
+
+  // const [formData, setFormData] = useState(initialForm);
+  // const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+
  
 
   const handleChange = (event) => {
@@ -466,10 +561,11 @@ function App() {
     signIn(formData.email, formData.password)
       .then((userDetails) => {
         setIsLoggedIn(true);
-        // console.log('Sign-in successful:', userDetails);
+        console.log('Sign-in successful:', userDetails);
+        localStorage.setItem("userDetails", JSON.stringify(userDetails));
       })
       .catch((err) => {
-        console.error('Sign-in error:', err);
+        console.log('Sign-in error:', err);
         alert('Sign-in failed. Please check your credentials.');
       });
     };
