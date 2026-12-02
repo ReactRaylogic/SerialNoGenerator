@@ -173,14 +173,13 @@ const loadPrinterDetails = () => { // Load printer details from localStorage or 
       alert('Please select a device.');
       return;
     }
-    setSerialNumber('0'); // Clear the serial number before generating a new one
-    // let newCount = await incrementMasterCount(selectedDevice)
-    // let serialNumber = `${9000}${locationId}${lineId}${batchId}`;
-    // let modalPrefix = deviceList.find(device => device.id === selectedDevice)?.modelPrefix || ''; // Get the modelPrefix for the selected device
-    // modalPrefix =  Number(modalPrefix) + newCount                                                           // Add the new count to the model prefix
-    // serialNumber += modalPrefix;                                                                            // Append the modelPrefix to the serial number
-    // setSerialNumber(serialNumber);                                                                          // Update the serial number state
-    // await createEntry(`${selectedDevice}_Device`, serialNumber, Math.floor(Date.now() / 1000))           // Create a new entry in the DynamoDB table for the generated serial number
+    let newCount = await incrementMasterCount(selectedDevice)
+    let serialNumber = `${9000}${locationId}${lineId}${batchId}`;
+    let modalPrefix = deviceList.find(device => device.id === selectedDevice)?.modelPrefix || ''; // Get the modelPrefix for the selected device
+    modalPrefix =  Number(modalPrefix) + newCount                                                           // Add the new count to the model prefix
+    serialNumber += modalPrefix;                                                                            // Append the modelPrefix to the serial number
+    setSerialNumber(serialNumber);                                                                          // Update the serial number state
+    await createEntry(`${selectedDevice}_Device`, serialNumber, Math.floor(Date.now() / 1000))           // Create a new entry in the DynamoDB table for the generated serial number
     } catch(e){}
   };
 
